@@ -10,9 +10,9 @@ Zadanie bazuje w uproszczonej formie na **Temacie 16** (*Ocena jakości kłód s
 
 ### Wymagania klienta
 
-Zgodnie z plikiem `dane/wymagania klienta.md` projekt adresuje trzy punkty określone przez klienta:
-1. Zaproponowanie możliwych analiz, cech i wniosków możliwych do uzyskania ze zbioru `dane/ANALIZY wad drewna-calosc_2.xlsx`.
-2. Zbadanie, czy i w jaki sposób można połączyć dane podstawowe z drugim przekazanym plikiem `dane/Tarcica PN-EN.zm v.2.xlsx` (w notatce klienta wskazanym jako `Tarcica PN-EN v.2.xlsx`).
+Zgodnie z plikiem `dane/raw/wymagania klienta.md` projekt adresuje trzy punkty określone przez klienta:
+1. Zaproponowanie możliwych analiz, cech i wniosków możliwych do uzyskania ze zbioru `dane/raw/ANALIZY wad drewna-calosc_2.xlsx`.
+2. Zbadanie, czy i w jaki sposób można połączyć dane podstawowe z drugim przekazanym plikiem `dane/raw/Tarcica PN-EN.zm v.2.xlsx` (w notatce klienta wskazanym jako `Tarcica PN-EN v.2.xlsx`).
 3. Przygotowanie fundamentu pod dalsze doprecyzowanie zakresu prac po wyborze docelowego kierunku przez klienta.
 
 ### Podejście iteracyjne
@@ -28,8 +28,8 @@ Prace realizowane są etapowo — od zadania najprostszego do bardziej zaawansow
 
 *(Poniższe zestawienie zawiera wyłącznie zagregowane metadane — bez indywidualnych obserwacji ani identyfikatorów sztuk.)*
 
-- **`dane/ANALIZY wad drewna-calosc_2.xlsx`** — 5 arkuszy odpowiadających 5 nadleśnictwom (*Kalisz Pomorski*, *Olesno*, *Wymiarki*, *Dąbrowa Tarnowska*, *Biała Podlaska*), łącznie 274 kłody sosny zwyczajnej w układzie wielowarstwowym wad w 9 odcinkach długości (`0–1,5 m` do `12,0–14,0 m`), podstawowe wymiary oraz klasa jakościowa na placu.
-- **`dane/Tarcica PN-EN.zm v.2.xlsx`** — 12 arkuszy zagregowanych zestawień klasyfikacji tarcicy (3 982 deski) dla tych samych 5 nadleśnictw i 3 stref pnia (*odziomkowe*, *środkowe*, *wierzchołkowe*) wg norm `PN` i `EN` z podziałem na wady decydujące o klasie.
+- **`dane/raw/ANALIZY wad drewna-calosc_2.xlsx`** — 5 arkuszy odpowiadających 5 nadleśnictwom (*Kalisz Pomorski*, *Olesno*, *Wymiarki*, *Dąbrowa Tarnowska*, *Biała Podlaska*), łącznie 274 kłody sosny zwyczajnej w układzie wielowarstwowym wad w 9 odcinkach długości (`0–1,5 m` do `12,0–14,0 m`), podstawowe wymiary oraz klasa jakościowa na placu.
+- **`dane/raw/Tarcica PN-EN.zm v.2.xlsx`** — 12 arkuszy zagregowanych zestawień klasyfikacji tarcicy (3 982 deski) dla tych samych 5 nadleśnictw i 3 stref pnia (*odziomkowe*, *środkowe*, *wierzchołkowe*) wg norm `PN` i `EN` z podziałem na wady decydujące o klasie.
 
 ### Zasady metodyczne i poufność
 
@@ -44,23 +44,30 @@ Prace realizowane są etapowo — od zadania najprostszego do bardziej zaawansow
 ```text
 DS01Grupa4Drewno/
 ├── dane/
-│   ├── ANALIZY wad drewna-calosc_2.xlsx          # Dane surowca okrągłego (5 nadleśnictw, układ wielowarstwowy)
-│   ├── Tarcica PN-EN.zm v.2.xlsx                 # Zagregowane tabele klasyfikacji tarcicy wg norm PN i EN
-│   └── wymagania klienta.md                      # Wymagania i pytania badawcze od klienta
+│   ├── raw/
+│   │   ├── ANALIZY wad drewna-calosc_2.xlsx      # Surowe dane źródłowe kłód od klienta (tylko do odczytu)
+│   │   ├── Tarcica PN-EN.zm v.2.xlsx             # Surowe zestawienia tarcicy od klienta wg norm PN i EN
+│   │   └── wymagania klienta.md                  # Wymagania i pytania badawcze od klienta
+│   └── interim/                                  # Generowane pośrednie pliki CSV i raporty konwersji
 ├── doc/
 │   ├── PLAN_KURSU.pdf                            # Program kursu „Przetwarzanie danych i Feature Engineering”
 │   ├── Praca_koncowa_wymagania_i_40_tematow.pdf  # Opis tematów końcowych (w tym Temat 16) i Załącznik A
 │   └── ZADANIE_ZALICZENIOWE.pdf                   # Kryteria oceny zadania zaliczeniowego (progi 3.0–5.0)
+├── src/
+│   ├── export_csv_60.py                          # Bezstratny eksport danych źródłowych XLSX -> CSV (62 kol.) + raport
+│   └── transform_60_to_45.py                     # Bezstratna redukcja kolumn *_merged2 (60 -> 45) + raport
+├── wyniki/                                       # Wyjściowe wykresy, tabele i artefakty analizy
 ├── .gitignore                                    # Wykluczenia Git (m.in. .venv/, cache Pythona i Jupyter)
 ├── .venv/                                        # Lokalne środowisko wirtualne Python (ignorowane przez Git)
-├── README                                        # Historyczny plik z bazowego repozytorium demonstracyjnego
 ├── README.md                                     # Opis projektu oraz struktura katalogów repozytorium
-└── ZALICZENIE_szablon.ipynb                      # Obowiązujący szablon notatnika zaliczeniowego (sekcje 0–13)
+└── ZALICZENIE_grupa_4.ipynb                      # Notatnik zaliczeniowy Grupy 4 (sekcje -1..13)
 ```
 
-- **`dane/`** — zbiory danych źródłowych w formacie `.xlsx` oraz wymagania przekazane przez klienta.
+- **`dane/raw/`** — oryginalne, niemodyfikowane zbiory źródłowe (`.xlsx`) oraz wymagania przekazane przez klienta.
+- **`dane/interim/`** — generowane z poziomu notatnika lub `src/` pośrednie pliki CSV oraz raporty konwersji.
 - **`doc/`** — materiały dydaktyczne i formalne: plan kursu, wymagania zadania zaliczeniowego oraz katalog tematów końcowych wraz z zasadami poufności.
-- **Katalog główny (`/`)** — dokumentacja repozytorium (`README.md`, historyczny `README`), szablon notatnika zaliczeniowego (`ZALICZENIE_szablon.ipynb`) oraz pliki konfiguracji środowiska (`.gitignore`, `.venv/`).
+- **`src/`** — skrypty pomocnicze ETL używane przez notatnik (`export_csv_60.py`, `transform_60_to_45.py`).
+- **Katalog główny (`/`)** — dokumentacja repozytorium (`README.md`), notatnik zaliczeniowy (`ZALICZENIE_grupa_4.ipynb`) oraz pliki konfiguracji środowiska (`.gitignore`, `.venv/`).
 
 ---
 
