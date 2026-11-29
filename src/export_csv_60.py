@@ -1,6 +1,6 @@
 """Export the 60-column CSV dataset, legend table, and audit report from raw Excel.
 
-Reads ``dane/raw/ANALIZY wad drewna-calosc_2.xlsx`` without altering domain values
+Reads the primary wood-defects ``.xlsx`` workbook from ``dane/raw/`` without altering domain values
 and writes:
 - ``dane/interim/analizy_wad_drewna_csv_60.csv`` (684 rows x 62 columns)
 - ``dane/interim/analizy_wad_drewna_legenda.csv`` (22 legend rows)
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,8 @@ from openpyxl.utils import get_column_letter
 ROOT_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT_DIR / "dane" / "raw"
 INTERIM_DIR = ROOT_DIR / "dane" / "interim"
-SOURCE_XLSX = RAW_DIR / "ANALIZY wad drewna-calosc_2.xlsx"
+EXPECTED_SOURCE_SHA256 = "8536e13375b140617a3d337442afecff5f840533a60f76a482a15ef92bf1bd44"
+ENV_SOURCE_XLSX = "DREWNO_XLSX_WADY"
 OUT_DATA_CSV = INTERIM_DIR / "analizy_wad_drewna_csv_60.csv"
 OUT_LEGEND_CSV = INTERIM_DIR / "analizy_wad_drewna_legenda.csv"
 OUT_REPORT_MD = INTERIM_DIR / "analizy_wad_drewna_csv_60_raport.md"
@@ -187,6 +189,49 @@ def compute_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def resolve_source_xlsx(
+    raw_dir: Path = RAW_DIR, source_xlsx: Path | None = None
+) -> Path:
+    """Resolve the local source ``.xlsx`` workbook without hardcoding its filename."""
+    if source_xlsx is not None:
+        candidate = Path(source_xlsx)
+        if candidate.is_file():
+            return candidate
+        raise FileNotFoundError(f"Brak wskazanego pliku źródłowego .xlsx: {candidate}")
+
+    env_path = os.environ.get(ENV_SOURCE_XLSX)
+    if env_path:
+        candidate = Path(env_path)
+        if candidate.is_file():
+            return candidate
+        raise FileNotFoundError(
+            f"Zmienna środowiskowa {ENV_SOURCE_XLSX} wskazuje na nieistniejący plik: {candidate}"
+        )
+
+    candidates = sorted(
+        p
+        for p in raw_dir.glob("*.xlsx")
+        if p.is_file() and not p.name.startswith("~$")
+    )
+    for candidate in candidates:
+        if compute_sha256(candidate) == EXPECTED_SOURCE_SHA256:
+            return candidate
+
+    expected_sheets = set(SHEET_COLUMN_MAPS.keys())
+    for candidate in candidates:
+        wb = openpyxl.load_workbook(candidate, read_only=True, data_only=True)
+        try:
+            if expected_sheets.issubset(set(wb.sheetnames)):
+                return candidate
+        finally:
+            wb.close()
+
+    raise FileNotFoundError(
+        f"Nie znaleziono źródłowego pliku .xlsx w '{raw_dir}'. "
+        f"Umieść plik lokalnie w katalogu 'dane/raw/' lub ustaw zmienną środowiskową {ENV_SOURCE_XLSX}."
+    )
+
+
 def format_csv_value(val: Any) -> Any:
     """Format native openpyxl cell value cleanly for raw CSV output."""
     if val is None:
@@ -218,15 +263,16 @@ def is_summary_row(
     return col_name == "miazszosc_m3" and isinstance(val, (int, float))
 
 
-def export_csv_60() -> None:
+def export_csv_60(source_xlsx: Path | None = None) -> None:
     """Parse source Excel file and emit 60-col CSV, legend CSV, and report."""
     assert len(CANONICAL_60_COLUMNS) == 60, len(CANONICAL_60_COLUMNS)
     assert len(MERGED2_COLUMNS) == 15, len(MERGED2_COLUMNS)
     assert len(ALL_CSV_COLUMNS) == 62, len(ALL_CSV_COLUMNS)
 
-    sha256 = compute_sha256(SOURCE_XLSX)
-    wb_val = openpyxl.load_workbook(SOURCE_XLSX, data_only=True)
-    wb_frm = openpyxl.load_workbook(SOURCE_XLSX, data_only=False)
+    src_path = resolve_source_xlsx(source_xlsx=source_xlsx)
+    sha256 = compute_sha256(src_path)
+    wb_val = openpyxl.load_workbook(src_path, data_only=True)
+    wb_frm = openpyxl.load_workbook(src_path, data_only=False)
 
     data_records: list[dict[str, Any]] = []
     legend_records: list[dict[str, Any]] = []
@@ -423,7 +469,7 @@ def build_report(
         "",
         "## 1. Metadane wejścia i wyjścia",
         "",
-        f"- **Plik źródłowy:** `{SOURCE_XLSX.relative_to(ROOT_DIR)}`",
+        "- **Plik źródłowy:** lokalny arkusz `.xlsx` z katalogu `dane/raw/` (poza repozytorium Git)",
         f"- **SHA-256 pliku źródłowego:** `{sha256}`",
         f"- **Wyjściowy CSV (dane pośrednie):** `{OUT_DATA_CSV.relative_to(ROOT_DIR)}` "
         f"({total_rows} wierszy × {len(ALL_CSV_COLUMNS)} kolumn, UTF-8, separator `,`)",
