@@ -5,4 +5,6 @@ __pycache__/
 dane/interim/
 wyniki/
 DS01Grupa4Drewno.code-workspace
+*.xlsx
+doc/*.pdf
 
