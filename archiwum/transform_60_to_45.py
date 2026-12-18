@@ -1,10 +1,17 @@
-"""Lossless structural reduction 60 -> 45 on the interim wood defects CSV.
+"""ARCHIWUM (nieużywany w notatniku do oceny). Bezstratna redukcja strukturalna 60 -> 45 kolumn.
 
-Reads ``dane/interim/analizy_wad_drewna_csv_60.csv`` (684 rows x 62 columns) and
-removes only the 15 empty ``*_merged2`` columns (right halves of merged
-headers in row 2 of the source Excel sheets), producing:
-- ``dane/interim/analizy_wad_drewna_csv_45.csv`` (684 rows x 47 columns)
-- ``dane/interim/analizy_wad_drewna_csv_45_raport.md`` (aggregated ETL report)
+Skrypt z wcześniejszego etapu projektu. Czyta ``dane/interim/analizy_wad_drewna_csv_60.csv``
+(684 wiersze x 62 kolumny) i usuwa wyłącznie 15 pustych kolumn ``*_merged2`` (prawe połówki
+scalonych nagłówków z wiersza 2 arkuszy Excela), zapisując:
+
+- ``dane/interim/analizy_wad_drewna_csv_45.csv`` (684 wiersze x 47 kolumn),
+- ``dane/interim/analizy_wad_drewna_csv_45_raport.md`` (zagregowany raport).
+
+Skrypt jest dopasowany do pliku referencyjnego (sprawdza dokładnie 684 wiersze i 15 pustych kolumn),
+dlatego dla innych partii danych zgłosi błąd. Obecny potok (``src/export_csv_60.py`` i
+``src/agregacja_dluzyc.py``) z niego nie korzysta. Uruchomienie z katalogu głównego repozytorium::
+
+    python archiwum/transform_60_to_45.py
 """
 
 from __future__ import annotations
@@ -24,7 +31,7 @@ OUT_REPORT_MD = INTERIM_DIR / "analizy_wad_drewna_csv_45_raport.md"
 
 @dataclass(frozen=True)
 class Merged2Spec:
-    """Metadata describing a dropped right-half merged header column."""
+    """Opis usuwanej kolumny: prawej połówki scalonego nagłówka."""
 
     col_name: str
     section: str
@@ -75,7 +82,7 @@ COLUMN_AUDIT_NOTES: dict[str, str] = {
 
 
 def compute_sha256(path: Path) -> str:
-    """Return hex SHA-256 digest of ``path``."""
+    """Zwraca szesnastkowy skrót SHA-256 pliku ``path``."""
     digest = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(65536), b""):
@@ -84,27 +91,27 @@ def compute_sha256(path: Path) -> str:
 
 
 def transform_60_to_45() -> None:
-    """Read csv_60 CSV, validate lossless 60->45 drop, and write csv_45 + report."""
+    """Czyta CSV 60, sprawdza bezstratność usunięcia 15 kolumn i zapisuje CSV 45 oraz raport."""
     in_sha256 = compute_sha256(IN_CSV)
 
     with IN_CSV.open("r", encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
-        assert reader.fieldnames is not None, "Missing CSV header in input file."
+        assert reader.fieldnames is not None, "Brak nagłówka CSV w pliku wejściowym."
         in_columns = list(reader.fieldnames)
         rows = list(reader)
 
-    assert len(in_columns) == 62, f"Expected 62 columns, got {len(in_columns)}"
-    assert len(rows) == 684, f"Expected 684 rows, got {len(rows)}"
+    assert len(in_columns) == 62, f"Oczekiwano 62 kolumn, jest {len(in_columns)}"
+    assert len(rows) == 684, f"Oczekiwano 684 wierszy (plik referencyjny), jest {len(rows)}"
 
     expected_drop_names = [spec.col_name for spec in EXPECTED_DROPPED_COLUMNS]
     detected_drop_names = [c for c in in_columns if c.endswith("_merged2")]
     assert detected_drop_names == expected_drop_names, (
-        f"Mismatch in *_merged2 columns: {detected_drop_names} vs {expected_drop_names}"
+        f"Niezgodne kolumny *_merged2: {detected_drop_names} zamiast {expected_drop_names}"
     )
 
     drop_set = set(expected_drop_names)
     out_columns = [c for c in in_columns if c not in drop_set]
-    assert len(out_columns) == 47, f"Expected 47 output columns, got {len(out_columns)}"
+    assert len(out_columns) == 47, f"Oczekiwano 47 kolumn wyjściowych, jest {len(out_columns)}"
 
     in_non_empty_per_col: Counter[str] = Counter()
     sheet_counts: Counter[str] = Counter()
@@ -116,7 +123,7 @@ def transform_60_to_45() -> None:
 
     for col in expected_drop_names:
         assert in_non_empty_per_col[col] == 0, (
-            f"Column {col} is not empty: {in_non_empty_per_col[col]} non-empty values"
+            f"Kolumna {col} nie jest pusta: {in_non_empty_per_col[col]} niepustych wartości"
         )
 
     non_empty_before = sum(in_non_empty_per_col.values())
@@ -131,7 +138,7 @@ def transform_60_to_45() -> None:
 
     out_sha256 = compute_sha256(OUT_CSV)
 
-    # Read back written CSV to verify exact non-empty cell preservation
+    # Ponowny odczyt zapisanego CSV: sprawdzenie, że zachowano dokładnie wszystkie niepuste komórki
     out_non_empty_per_col: Counter[str] = Counter()
     with OUT_CSV.open("r", encoding="utf-8", newline="") as fh:
         out_reader = csv.DictReader(fh)
@@ -144,7 +151,7 @@ def transform_60_to_45() -> None:
 
     non_empty_after = sum(out_non_empty_per_col.values())
     assert non_empty_before == non_empty_after, (
-        f"Non-empty cell count mismatch: before={non_empty_before}, after={non_empty_after}"
+        f"Niezgodna liczba niepustych komórek: przed={non_empty_before}, po={non_empty_after}"
     )
 
     report_md = build_report(
@@ -163,7 +170,7 @@ def transform_60_to_45() -> None:
 
 
 def _describe_next_step_note(col: str, non_empty_count: int) -> str:
-    """Return an aggregated audit note for column ``col``."""
+    """Zwraca zagregowaną uwagę audytową dla kolumny ``col``."""
     if col in COLUMN_AUDIT_NOTES:
         return COLUMN_AUDIT_NOTES[col]
     if col in EMPTY_DOMAIN_COLUMNS_FOR_NEXT_STEP or non_empty_count == 0:
@@ -185,7 +192,7 @@ def build_report(
     out_columns: list[str],
     out_non_empty_per_col: Counter[str],
 ) -> str:
-    """Build aggregated Markdown report documenting the lossless 60->45 step."""
+    """Buduje zagregowany raport Markdown dokumentujący bezstratny krok 60 -> 45."""
     lines: list[str] = [
         "# Raport redukcji strukturalnej CSV: 60 → 45 kolumn domenowych",
         "",
@@ -250,5 +257,5 @@ def build_report(
 
 if __name__ == "__main__":
     transform_60_to_45()
-    print(f"Wrote {OUT_CSV}")
-    print(f"Wrote {OUT_REPORT_MD}")
+    print(f"Zapisano: {OUT_CSV}")
+    print(f"Zapisano: {OUT_REPORT_MD}")
