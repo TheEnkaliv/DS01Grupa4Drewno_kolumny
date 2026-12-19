@@ -21,6 +21,7 @@ Pozostałe pliki pełnią role pomocnicze albo archiwalne:
 | `src/konfiguracja.py` | Wspólne wyszukiwanie projektu i plików (lokalnie, Colab, Dysk Google), katalogi `dane/interim` i `wyniki`, bezpieczne czyszczenie artefaktów. Używany przez notatniki i eksport. |
 | `src/export_csv_60.py` | Bezstratny eksport arkuszy `.xlsx` do CSV (62 kolumny) z raportem. Kolumny rozpoznaje po nagłówkach, więc działa dla kolejnych partii w tym samym formacie; kontrola pliku referencyjnego jest oddzielona i tylko informacyjna. |
 | `src/agregacja_dluzyc.py` | Reguła identyfikacji dłużycy, rozkodowanie kodów wad (jeden słownik `MAPOWANIE_KODOW`) i agregacja wierszy do jednej dłużycy. |
+| `src/sprawdz_wyniki.py` | Kontrola przed commitem: przegląda wyniki zapisanych notatników i zgłasza wiersze z numerem sztuki obok klasy lub wartości (`python -m src.sprawdz_wyniki`). |
 | `requirements.txt` | Wersje bibliotek, na których policzono liczby w opisach. |
 | `archiwum/ZALICZENIE_grupa_4.ipynb` | Pierwsza wersja pracy (analiza na poziomie wierszy, 4 klasy). Zostawiona jako ślad; na początku notatnika wypisano jej znane błędy. |
 | `archiwum/merger.ipynb` | Wczesny notatnik łączący arkusze. Nieużywany, zastąpiony przez `src/export_csv_60.py` i `src/agregacja_dluzyc.py`. |
@@ -55,7 +56,7 @@ Projekt zbudowano na pliku o skrócie SHA-256 `8536e133…` (145,2 KB). Poprawki
 
 ### Zależność wymiarów w pliku źródłowym
 
-W arkuszach *Kalisz Pomorski* i *Wymiarki* średnica nie jest pomiarem, tylko formułą Excela liczoną z miąższości i długości. Miąższość nie jest nigdzie liczona z długości. Zależność cykliczna istnieje więc w tej postaci: reguła zgodności miąższości ze wzorem Hubera i korekta długości tym wzorem są niezależnym sprawdzeniem tylko w arkuszach, w których średnica jest pomiarem (*Olesno*, *Dąbrowa Tarnowska*; *Biała Podlaska* nie podaje wymiarów). Jedyna korekta długości (nr 9936, Olesno, 40 m → 14 m) dotyczy właśnie takiego arkusza. Szczegóły: Sekcje 2.5 i 3 notatnika do oceny.
+W arkuszach *Kalisz Pomorski* i *Wymiarki* średnica nie jest pomiarem, tylko formułą Excela liczoną z miąższości i długości. Miąższość nie jest nigdzie liczona z długości. Zależność cykliczna istnieje więc w tej postaci: reguła zgodności miąższości ze wzorem Hubera i korekta długości tym wzorem są niezależnym sprawdzeniem tylko w arkuszach, w których średnica jest pomiarem (*Olesno*, *Dąbrowa Tarnowska*; *Biała Podlaska* nie podaje wymiarów). Jedyna korekta długości (jedna dłużyca w Olesnie, błędne 40 m poprawione na 14 m) dotyczy właśnie takiego arkusza. Szczegóły: Sekcje 2.5 i 3 notatnika do oceny.
 
 ### Pytania do klienta
 
@@ -72,7 +73,9 @@ Pełna lista, generowana z kodu, jest w Sekcji 3 notatnika do oceny. Najważniej
 
 - **Zapobieganie wyciekowi informacji (*data leakage*):** podział na zbiór roboczy i odłożony wykonywany przed eksploracją cech, imputacją oraz selekcją zmiennych; wszystkie transformacje uczące się z danych zamknięte w `Pipeline`.
 - **Odtwarzalność:** stałe ziarno losowości (`RNG = 2026`) w podziałach danych, walidacji krzyżowej oraz estymatorach, wersje bibliotek w `requirements.txt` i komórka kontrolna na końcu notatnika, która porównuje liczby cytowane w opisach z bieżącym uruchomieniem.
-- **Poufność danych:** surowe dane źródłowe (`*.xlsx`) oraz materiały dydaktyczne (`doc/*.pdf`) są wykluczone z repozytorium przez `.gitignore` i przechowywane wyłącznie lokalnie, dzięki czemu repozytorium może być publiczne; w dokumentacji i raportach prezentowane są wyłącznie metadane oraz wyniki zagregowane.
+- **Poufność danych:** surowe dane źródłowe (`*.xlsx`) oraz materiały dydaktyczne (`doc/*.pdf`) są wykluczone z repozytorium przez `.gitignore` i przechowywane wyłącznie lokalnie; w dokumentacji i raportach prezentowane są wyłącznie metadane oraz wyniki zagregowane.
+- **Wyniki w notatnikach:** zapisane wyniki komórek trafiają do repozytorium, więc notatniki wypisują podsumowania (liczności, statystyki, wyniki modeli), a nigdy pełnych rekordów danych (numeru sztuki razem z klasą czy wymiarami). Numery sztuk pojawiają się tylko przy kilku przypadkach spornych w pytaniach do klienta, bez klas i wymiarów, a pojedyncze wartości odstające bez numerów sztuk. Przed każdym commitem notatników uruchom `python -m src.sprawdz_wyniki`: skrypt przegląda wyniki zapisane w notatnikach i zgłasza wiersze, w których numer sztuki występuje razem z klasą lub wartością liczbową (kod wyjścia 1).
+- **Widoczność repozytorium:** wcześniejsze wersje notatników w historii Git zawierały wypisy pojedynczych rekordów. Po sprawdzeniu pracy repozytorium (razem z forkami) zostanie zmienione na prywatne.
 
 ---
 
@@ -90,7 +93,8 @@ DS01Grupa4Drewno/
 ├── src/
 │   ├── konfiguracja.py                           # Wyszukiwanie projektu i plików, katalogi, czyszczenie artefaktów
 │   ├── export_csv_60.py                          # Bezstratny eksport XLSX -> CSV (62 kol.) + raport
-│   └── agregacja_dluzyc.py                       # Identyfikacja dłużyc, rozkodowanie wad, agregacja do dłużycy
+│   ├── agregacja_dluzyc.py                       # Identyfikacja dłużyc, rozkodowanie wad, agregacja do dłużycy
+│   └── sprawdz_wyniki.py                         # Kontrola: czy wyniki w notatnikach nie zawierają pojedynczych rekordów
 ├── archiwum/
 │   ├── ZALICZENIE_grupa_4.ipynb                  # Pierwsza wersja pracy (wiersze, 4 klasy), ze znanymi błędami
 │   ├── merger.ipynb                              # Wczesne łączenie arkuszy (nieużywane)
@@ -109,5 +113,5 @@ DS01Grupa4Drewno/
 
 - **Python i biblioteki:** Python 3.13 oraz `pip install -r requirements.txt`. Na innych wersjach notatnik działa, ale komórka kontrolna na końcu może zgłosić drobne różnice liczb.
 - **Dane wejściowe:** przed uruchomieniem umieść lokalne pliki źródłowe `.xlsx` w katalogu `dane/raw/` (lub wskaż główny plik przez zmienną środowiskową `DREWNO_XLSX_WADY`). Plik z wadami jest rozpoznawany po zawartości (arkusz z nagłówkiem `Nr sztuki`), plik tarcicy jest opcjonalny.
-- **Lokalnie (VS Code / Jupyter):** uruchom notatnik z katalogu repozytorium (*Restart Kernel and Run All Cells*). Pełne uruchomienie trwa ok. 10–12 minut, głównie przez zagnieżdżoną walidację krzyżową.
-- **Google Colab:** wgraj do sesji archiwum projektu `DS01Grupa4Drewno.zip` i plik `.xlsx` z wadami (albo umieść je w głównym katalogu Dysku Google) i uruchom wszystkie komórki. Pierwsza komórka kodu sama rozpakuje projekt i przeniesie plik `.xlsx` do `dane/raw/`; bez archiwum sklonuje publiczne repozytorium i poprosi o wgranie pliku `.xlsx`.
+- **Lokalnie (VS Code / Jupyter):** uruchom notatnik z katalogu repozytorium (*Restart Kernel and Run All Cells*). Pełne uruchomienie trwa kilkanaście minut, głównie przez zagnieżdżoną walidację krzyżową i walidację po nadleśnictwach (w każdej pętli porównywane są 4 rodzaje modeli).
+- **Google Colab:** otwórz notatnik, wgraj do sesji (panel *Pliki*) archiwum projektu `DS01Grupa4Drewno.zip` oraz plik `.xlsx` z wadami i uruchom wszystkie komórki. Pierwsza komórka kodu jest krótka: odnajduje albo rozpakowuje projekt (bez archiwum klonuje repozytorium z GitHuba, co działa tylko, dopóki repozytorium jest publiczne) i wywołuje `przygotuj_srodowisko` z `src/konfiguracja.py`. Ta funkcja kopiuje plik `.xlsx` do `dane/raw/`, szukając go kolejno w sesji, na Dysku Google (katalog główny i `DS01Grupa4Drewno/`), a na końcu prosi o wgranie pliku. Logika jest w `src/`, a w notatnikach zostaje tylko krótki rozruch, bo zanim projekt zostanie odnaleziony, nie da się zaimportować niczego z `src/`.

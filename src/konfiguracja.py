@@ -7,7 +7,9 @@ Jedno miejsce, w którym projekt:
 - wyznacza katalogi ``dane/raw`` (tylko do odczytu), ``dane/interim`` i ``wyniki``,
 - czyści artefakty z poprzedniego uruchomienia, nie dotykając ``dane/raw``.
 
-Z modułu korzystają oba notatniki zaliczeniowe i ``src/export_csv_60.py``.
+Z modułu korzystają wszystkie notatniki i ``src/export_csv_60.py``. Funkcja :func:`przygotuj_srodowisko`
+przygotowuje dane w Google Colab (kopiowanie plików ``.xlsx`` z sesji i z Dysku Google, wgrywanie), więc
+w notatnikach zostaje tylko krótki rozruch, który odnajduje folder ``src/``.
 Plik z wadami rozpoznawany jest po zawartości (nagłówek ``Nr sztuki`` w pierwszym wierszu arkusza),
 a nie po nazwie ani skrócie SHA-256, dzięki czemu kolejne partie danych w tym samym formacie
 są wykrywane bez zmian w kodzie. Skrót SHA-256 pliku referencyjnego służy wyłącznie do informacji.
@@ -18,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -247,3 +250,51 @@ def opis_srodowiska(sciezki: SciezkiProjektu) -> str:
         f"dane/interim     : {sciezki.katalog_interim}",
         f"wyniki           : {sciezki.katalog_wyniki}",
     ])
+
+
+def przygotuj_srodowisko(katalog_projektu: Path) -> Path:
+    """Przygotowuje dane wejściowe po odnalezieniu projektu i zwraca jego katalog główny.
+
+    W Google Colab, gdy w ``dane/raw/`` nie ma jeszcze pliku z wadami, kopiuje tam pliki ``.xlsx`` wgrane
+    do sesji (``/content``), a w razie potrzeby z Dysku Google (``Mój dysk`` i ``Mój dysk/DS01Grupa4Drewno``).
+    Jeśli pliku z wadami nadal brak, prosi o jego wgranie. Lokalnie niczego nie kopiuje: plik ma leżeć
+    w ``dane/raw/`` albo być wskazany zmienną środowiskową ``DREWNO_XLSX_WADY``.
+    """
+    katalog_projektu = Path(katalog_projektu)
+    w_colab = "google.colab" in sys.modules
+    katalog_raw = katalog_projektu / "dane" / "raw"
+    katalog_raw.mkdir(parents=True, exist_ok=True)
+
+    def jest_plik_wad() -> bool:
+        return any(czy_plik_wad(p) for p in _pliki_xlsx(katalog_raw))
+
+    def skopiuj_z(katalog: Path) -> None:
+        for plik in _pliki_xlsx(katalog):
+            if not (katalog_raw / plik.name).exists():
+                shutil.copy2(plik, katalog_raw / plik.name)
+                print("Skopiowano do dane/raw/:", plik.name)
+
+    if w_colab and not jest_plik_wad():
+        skopiuj_z(Path("/content"))
+        if not jest_plik_wad():
+            try:
+                from google.colab import drive  # dostępne tylko w Colab
+
+                drive.mount("/content/drive")
+                moj_dysk = Path("/content/drive/MyDrive")
+                for katalog in (moj_dysk, moj_dysk / NAZWA_PROJEKTU):
+                    skopiuj_z(katalog)
+            except Exception as blad:  # brak zgody na Dysk albo inny problem: przechodzimy do wgrania pliku
+                print("Dysk Google niedostępny:", blad)
+        if not jest_plik_wad():
+            from google.colab import files
+
+            print("Wgraj plik .xlsx z wadami drewna (opcjonalnie także plik tarcicy):")
+            for nazwa, tresc in files.upload().items():
+                (katalog_raw / nazwa).write_bytes(tresc)
+                print("Zapisano do dane/raw/:", nazwa)
+
+    print("Środowisko    :", "Google Colab" if w_colab else "lokalne")
+    print("Katalog projektu:", katalog_projektu)
+    print("Plik z wadami w dane/raw/:", "jest" if jest_plik_wad() else "BRAK (zobacz README, sekcja Uruchomienie)")
+    return katalog_projektu
